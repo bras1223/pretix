@@ -1,0 +1,27 @@
+{% extends "pretixcontrol/event/settings_base.html" %}
+{% load i18n %}
+{% load bootstrap3 %}
+{% block inside %}
+    <h1>{% trans "POS auto-add product" %}</h1>
+    <p>
+        {% blocktrans trimmed %}
+            Adds one configured product to each new order on the selected sales channels
+            (typically pretixPOS). This runs on the server when the order is created.
+            Whether pretixPOS prints a badge/ticket for that position depends on the app
+            using the refreshed order from the API (online sales only; offline sales print
+            before sync).
+        {% endblocktrans %}
+    </p>
+    <form action="" method="post" class="form-horizontal">
+        {% csrf_token %}
+        {% bootstrap_form_errors form %}
+        {% bootstrap_field form.posautoadd_enabled layout="horizontal" %}
+        {% bootstrap_field form.posautoadd_sales_channels layout="horizontal" %}
+        {% bootstrap_field form.posautoadd_item_id layout="horizontal" %}
+        <div class="form-group submit-group">
+            <button type="submit" class="btn btn-primary btn-save">
+                {% trans "Save" %}
+            </button>
+        </div>
+    </form>
+{% endblock %}
