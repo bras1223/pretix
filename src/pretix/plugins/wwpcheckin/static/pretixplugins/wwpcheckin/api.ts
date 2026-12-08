@@ -257,11 +257,13 @@ export const api = {
 		return api.fetch(`${urls.categories}?page_size=100`)
 	},
 	async searchPositions (listId: number, query: string): Promise<PaginatedResponse<Position>> {
-		const url = `${urls.lists}${listId}/positions/?ignore_status=true&expand=subevent&expand=item&expand=variation&check_rules=true&search=${encodeURIComponent(query)}`
+		// Do not use check_rules here: tickets that fail list rules must still be found so we can
+		// show the real redeem reason (e.g. "Entry not allowed") instead of "Unknown ticket".
+		const url = `${urls.lists}${listId}/positions/?ignore_status=true&expand=subevent&expand=item&expand=variation&search=${encodeURIComponent(query)}`
 		return api.fetch(url)
 	},
 	async searchOrderPositions (listId: number, orderCode: string): Promise<PaginatedResponse<Position>> {
-		const url = `${urls.lists}${listId}/positions/?ignore_status=true&expand=subevent&expand=item&expand=variation&check_rules=true&brand=true&search=${encodeURIComponent(orderCode)}&page_size=100`
+		const url = `${urls.lists}${listId}/positions/?ignore_status=true&expand=subevent&expand=item&expand=variation&brand=true&search=${encodeURIComponent(orderCode)}&page_size=100`
 		return api.fetch(url)
 	},
 	async redeemPosition (

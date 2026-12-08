@@ -41,7 +41,8 @@ def navbar_entry(sender, request, **kwargs):
             'event': request.event.slug,
             'organizer': request.event.organizer.slug,
         }),
+        # Open outside the control PWA so WWP can be installed as its own app
         'external': True,
         'icon': 'check-square-o',
-        'active': url.namespace == 'plugins:wwpcheckin' and url.url_name.startswith('index'),
+        'active': url.namespace == 'plugins:wwpcheckin' and url.url_name in ('index', 'index_legacy'),
     }]

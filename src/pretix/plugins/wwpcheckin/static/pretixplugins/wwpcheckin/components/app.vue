@@ -10,7 +10,6 @@ import OrderTicketGroup from './order-ticket-group.vue'
 import Datefield from './datefield.vue'
 import Timefield from './timefield.vue'
 import Datetimefield from './datetimefield.vue'
-import Qrscanner from './qrscanner.vue'
 
 const props = defineProps<{
 	eventName?: string
@@ -44,23 +43,42 @@ async function ensureCategories () {
 	}
 }
 
-// QR scanner (shown only after button click)
-const showScanner = ref(false)
-
-function toggleScanner () {
-	showScanner.value = !showScanner.value
-}
-
 // WWP check-in is entry-only
 const type = ref<'entry'>('entry')
 
-// Input/query
+// Input/query — hidden capture field keeps BT scanners working without soft keyboard
 const inputEl = ref<HTMLInputElement>()
 const query = ref('')
+const manualKeyboard = ref(false)
 
 function refocus () {
 	nextTick(() => {
-		inputEl.value?.focus()
+		const el = inputEl.value
+		if (!el) return
+		if (!manualKeyboard.value) {
+			// Prevent Samsung soft keyboard while still accepting HID/BT scanners
+			el.setAttribute('readonly', 'readonly')
+			el.focus({ preventScroll: true })
+			requestAnimationFrame(() => {
+				el.removeAttribute('readonly')
+			})
+		} else {
+			el.focus({ preventScroll: true })
+		}
+	})
+}
+
+function toggleManualKeyboard () {
+	manualKeyboard.value = !manualKeyboard.value
+	nextTick(() => {
+		const el = inputEl.value
+		if (!el) return
+		if (manualKeyboard.value) {
+			el.removeAttribute('readonly')
+			el.focus()
+		} else {
+			refocus()
+		}
 	})
 }
 
@@ -183,11 +201,6 @@ const groupedOrder = computed(() => {
 	return groupOrderTickets(orderTickets.value, categories.value)
 })
 
-function handleQRScan (decodedText: string) {
-	query.value = decodedText
-	lookupTicket()
-}
-
 async function loadOrderTickets (code: string) {
 	orderLoading.value = true
 	orderTickets.value = null
@@ -248,15 +261,46 @@ async function lookupTicket () {
 
 	try {
 		const data = await api.searchPositions(checkinlist.value!.id, ticketCode)
-		lookupLoading.value = false
-		query.value = ''
 
-		const exact = data.results?.find(p => p.secret === ticketCode)
-		if (exact) {
-			await loadOrderTickets(exact.order)
+		const exactSecret = data.results?.find(p => p.secret === ticketCode)
+		if (exactSecret) {
+			query.value = ''
+			lookupLoading.value = false
+			await loadOrderTickets(exactSecret.order)
 			return
 		}
 
+		// Allow looking up by order code (bestelcode)
+		const codeUpper = ticketCode.toUpperCase()
+		const exactOrder = data.results?.find(p => p.order.toUpperCase() === codeUpper)
+		if (exactOrder) {
+			query.value = ''
+			lookupLoading.value = false
+			await loadOrderTickets(exactOrder.order)
+			return
+		}
+
+		const sameOrder = data.results?.length
+			? new Set(data.results.map(p => p.order.toUpperCase()))
+			: null
+		if (sameOrder?.size === 1 && data.results![0].order.toUpperCase().startsWith(codeUpper)) {
+			query.value = ''
+			lookupLoading.value = false
+			await loadOrderTickets(data.results![0].order)
+			return
+		}
+
+		// Exact order-code search (brand filter)
+		const orderData = await api.searchOrderPositions(checkinlist.value!.id, ticketCode)
+		if (orderData.results?.length) {
+			query.value = ''
+			lookupLoading.value = false
+			await loadOrderTickets(orderData.results[0].order)
+			return
+		}
+
+		query.value = ''
+		lookupLoading.value = false
 		lookupError.value = STRINGS['input.invalid']
 		nextTick(() => {
 			inputEl.value?.blur()
@@ -444,28 +488,38 @@ onUnmounted(() => {
 <template lang="pug">
 .container
 	.scanner-toolbar(v-if="checkinlist")
-		button.btn.btn-primary.btn-scanner.btn-lg(
+		button.btn.btn-default.btn-lg(
 			type="button",
-			:class="{ active: showScanner }",
-			@click="toggleScanner"
+			:class="{ active: manualKeyboard }",
+			@click="toggleManualKeyboard"
 		)
-			span.fa(:class="showScanner ? 'fa-times' : 'fa-qrcode'")
-			|  {{ showScanner ? STRINGS['scanner.hide'] : STRINGS['scanner.show'] }}
+			span.fa.fa-keyboard-o
+			|  {{ manualKeyboard ? STRINGS['input.keyboard_hide'] : STRINGS['input.keyboard_show'] }}
 
 	h1 {{ props.eventName }}
 		small.wwp-badge  {{ STRINGS['wwp.badge'] }}
 
-	Qrscanner(v-if="checkinlist && showScanner", @qr-scanned="handleQRScan")
-
 	CheckinlistSelect(v-if="!checkinlist", @selected="selectList")
 
-	input.form-control.scan-input(
-		v-if="checkinlist",
-		ref="inputEl",
-		v-model="query",
-		:placeholder="STRINGS['input.placeholder']",
-		@keyup="inputKeyup"
-	)
+	.scan-capture(v-if="checkinlist")
+		.scan-display(
+			:class="{ typing: manualKeyboard, filled: !!query }",
+			@click="manualKeyboard ? undefined : refocus()"
+		)
+			| {{ query || (manualKeyboard ? STRINGS['input.placeholder'] : STRINGS['input.scan_hint']) }}
+		input.scan-input-hidden(
+			ref="inputEl",
+			v-model="query",
+			type="text",
+			autocomplete="off",
+			autocorrect="off",
+			autocapitalize="off",
+			spellcheck="false",
+			:inputmode="manualKeyboard ? 'text' : 'none'",
+			:class="{ 'is-manual': manualKeyboard }",
+			:aria-label="STRINGS['input.placeholder']",
+			@keyup="inputKeyup"
+		)
 
 	.panel.panel-primary.check-result(v-if="checkResult !== null && !orderTickets")
 		.panel-heading

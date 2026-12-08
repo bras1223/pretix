@@ -22,7 +22,8 @@
 from django.contrib.auth import login as auth_login, logout as auth_logout
 from django.http import HttpResponse
 from django.shortcuts import redirect
-from django.urls import re_path
+from django.urls import re_path, reverse
+from django.views.generic import RedirectView
 from django_scopes import scopes_disabled
 
 from pretix.base.models import CheckinList, User
@@ -53,10 +54,11 @@ def token_login_redirect(request, token):
 
         auth_logout(request)
         auth_login(request, user)
-        return redirect(
-            f'/control/event/{checkin_list.event.organizer.slug}/'
-            f'{checkin_list.event.slug}/wwpcheckin/#{checkin_list.pk}'
-        )
+        target = reverse('plugins:wwpcheckin:index', kwargs={
+            'organizer': checkin_list.event.organizer.slug,
+            'event': checkin_list.event.slug,
+        })
+        return redirect(f'{target}#{checkin_list.pk}')
     except User.DoesNotExist:
         return HttpResponse("Invalid token.", status=401)
 
@@ -64,10 +66,17 @@ def token_login_redirect(request, token):
 urlpatterns = [
     re_path(r'^wwp/(?P<token>[a-zA-Z0-9\-]+)/$',
             token_login_redirect, name='token_login'),
-    re_path(r'^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/wwpcheckin/$',
+    # Standalone installable app (outside /control so it is not swallowed by the control PWA)
+    re_path(r'^wwpcheckin/(?P<organizer>[^/]+)/(?P<event>[^/]+)/$',
             IndexView.as_view(), name='index'),
-    re_path(r'^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/wwpcheckin/manifest\.webmanifest$',
+    re_path(r'^wwpcheckin/(?P<organizer>[^/]+)/(?P<event>[^/]+)/manifest\.webmanifest$',
             WebAppManifestView.as_view(), name='manifest'),
-    re_path(r'^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/wwpcheckin/sw\.js$',
+    re_path(r'^wwpcheckin/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sw\.js$',
             ServiceWorkerView.as_view(), name='serviceworker'),
+    # Legacy control URL → standalone app
+    re_path(
+        r'^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/wwpcheckin/$',
+        RedirectView.as_view(pattern_name='plugins:wwpcheckin:index', permanent=False, query_string=True),
+        name='index_legacy',
+    ),
 ]

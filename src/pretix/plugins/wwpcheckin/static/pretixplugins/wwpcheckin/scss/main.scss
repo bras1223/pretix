@@ -5,8 +5,18 @@
 @import "fontawesome/scss/font-awesome.scss";
 @import "datetimepicker/_bootstrap-datetimepicker.scss";
 
-body {
+html, body, #app {
   background: #f4f9ff;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input, textarea, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 
 .container {
@@ -45,33 +55,59 @@ body {
   margin-bottom: 20px;
 }
 
-.scanner-toolbar {
-  margin-bottom: 15px;
+.scan-capture {
+  position: relative;
+  margin-bottom: 20px;
 
-  .btn-scanner {
-    &.active {
-      background: $brand-primary;
+  .scan-display {
+    display: block;
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 14px;
+    border: 1px solid $input-border;
+    border-radius: $border-radius-base;
+    background: #fff;
+    color: $text-muted;
+    font-size: 16px;
+    line-height: 1.4;
+
+    &.filled {
+      color: $text-color;
+    }
+
+    &.typing {
       border-color: $brand-primary;
-      color: white;
+    }
+  }
+
+  .scan-input-hidden {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    caret-color: transparent;
+
+    &.is-manual {
+      opacity: 1;
+      padding: 10px 14px;
+      border: 1px solid $brand-primary;
+      border-radius: $border-radius-base;
+      background: #fff;
+      caret-color: auto;
     }
   }
 }
 
-#qr-scanner {
+.scanner-toolbar {
   margin-bottom: 15px;
-  max-height: 300px;
-  overflow: hidden;
 
-  #reader {
-    max-height: 300px;
-
-    video,
-    canvas,
-    img {
-      max-height: 300px !important;
-      width: 100% !important;
-      object-fit: cover;
-    }
+  .btn.active {
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.15);
   }
 }
 

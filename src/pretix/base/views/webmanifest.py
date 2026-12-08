@@ -26,20 +26,27 @@ from django.views.decorators.cache import cache_page
 
 @cache_page(3600)
 def webmanifest(request):
+    # Scope is limited to /control/ so event apps (e.g. WWP Check-in under /wwpcheckin/)
+    # can be installed as separate PWAs instead of being swallowed by the control app.
     return HttpResponse(
         """{
-    "name": "",
-    "short_name": "",
+    "id": "/control/",
+    "name": "pretix Control",
+    "short_name": "pretix",
+    "start_url": "/control/",
+    "scope": "/control/",
     "icons": [
         {
             "src": "%s",
             "sizes": "192x192",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "%s",
             "sizes": "512x512",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         }
     ],
     "theme_color": "#3b1c4a",
@@ -48,5 +55,5 @@ def webmanifest(request):
 }""" % (
             static('pretixbase/img/icons/android-chrome-192x192.png'),
             static('pretixbase/img/icons/android-chrome-512x512.png'),
-        ), content_type='text/json'
+        ), content_type='application/manifest+json'
     )

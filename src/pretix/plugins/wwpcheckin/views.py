@@ -19,16 +19,47 @@
 # You should have received a copy of the GNU Affero General Public License along with this program.  If not, see
 # <https://www.gnu.org/licenses/>.
 #
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import get_object_or_404
+from django.urls import reverse
+from django.utils.translation import gettext as _
 from django.views.generic import TemplateView
 
-from pretix.base.permissions import AnyPermissionOf
-from pretix.control.permissions import EventPermissionRequiredMixin
+from pretix.base.models import Event
 from pretix.helpers.countries import CachedCountries
 
 
-class IndexView(EventPermissionRequiredMixin, TemplateView):
-    permission = AnyPermissionOf('event.orders:write', 'event.orders:checkin')
+class IndexView(LoginRequiredMixin, TemplateView):
+    """
+    Standalone WWP Check-in page (outside /control/) so it can be installed as its own PWA.
+    """
     template_name = 'pretixplugins/wwpcheckin/index.html'
+
+    def get_login_url(self):
+        return reverse('control:auth.login')
+
+    def dispatch(self, request, *args, **kwargs):
+        event = get_object_or_404(
+            Event.objects.select_related('organizer'),
+            slug=kwargs['event'],
+            organizer__slug=kwargs['organizer'],
+        )
+        request.event = event
+        request.organizer = event.organizer
+
+        response = super().dispatch(request, *args, **kwargs)
+        return response
+
+    def get(self, request, *args, **kwargs):
+        if not request.user.has_event_permission(
+            request.organizer,
+            request.event,
+            ('event.orders:write', 'event.orders:checkin'),
+            request=request,
+        ):
+            raise PermissionDenied(_('You do not have permission to view this content.'))
+        return super().get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
