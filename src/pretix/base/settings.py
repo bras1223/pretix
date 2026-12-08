@@ -170,25 +170,6 @@ DEFAULTS = {
             help_text=_("Allow questions that are asked once per order instead of once per ticket."),
         ),
     },
-    # Caught: POS auto-add product (pretix.plugins.posautoadd)
-    'posautoadd_enabled': {
-        'default': 'False',
-        'type': bool,
-        'form_class': forms.BooleanField,
-        'serializer_class': serializers.BooleanField,
-    },
-    'posautoadd_sales_channels': {
-        'default': 'pos',
-        'type': str,
-        'form_class': forms.CharField,
-        'serializer_class': serializers.CharField,
-    },
-    'posautoadd_item_id': {
-        'default': '',
-        'type': str,
-        'form_class': forms.CharField,
-        'serializer_class': serializers.CharField,
-    },
     'customer_accounts': {
         'default': 'False',
         'type': bool,

@@ -19,8 +19,15 @@
     {% endif %}
     {{ html_head|safe }}
     <script type="text/javascript" src="{% static "qrscanner/html5-qrcode.min.js" %}"></script>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#3b1c32">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="WWP Check-in">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="icon" href="{% static "pretixbase/img/favicon-caught.ico" %}">
+    <link rel="apple-touch-icon" href="{% static "pretixbase/img/icons/apple-touch-icon.png" %}">
+    <link rel="manifest" href="{% url "plugins:wwpcheckin:manifest" organizer=request.organizer.slug event=request.event.slug %}">
 </head>
 <body data-datetimeformat="{{ js_datetime_format }}" data-timeformat="{{ js_time_format }}"
       data-dateformat="{{ js_date_format }}" data-datetimelocale="{{ js_locale }}"
@@ -46,5 +53,17 @@
 {% vite_hmr %}
 {% vite_asset "src/pretix/plugins/wwpcheckin/static/pretixplugins/wwpcheckin/main.ts" %}
 {% csrf_token %}
+<script>
+(function () {
+    if (!('serviceWorker' in navigator)) return;
+    var swUrl = "{% url "plugins:wwpcheckin:serviceworker" organizer=request.organizer.slug event=request.event.slug %}";
+    var scope = "{% url "plugins:wwpcheckin:index" organizer=request.organizer.slug event=request.event.slug %}";
+    window.addEventListener('load', function () {
+        navigator.serviceWorker.register(swUrl, {scope: scope}).catch(function (err) {
+            console.warn('WWP Check-in service worker registration failed', err);
+        });
+    });
+})();
+</script>
 </body>
 </html>

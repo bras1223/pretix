@@ -57,6 +57,24 @@ body {
   }
 }
 
+#qr-scanner {
+  margin-bottom: 15px;
+  max-height: 300px;
+  overflow: hidden;
+
+  #reader {
+    max-height: 300px;
+
+    video,
+    canvas,
+    img {
+      max-height: 300px !important;
+      width: 100% !important;
+      object-fit: cover;
+    }
+  }
+}
+
 a.searchresult {
   display: flex;
   flex-direction: row;

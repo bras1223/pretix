@@ -27,6 +27,7 @@ from django_scopes import scopes_disabled
 
 from pretix.base.models import CheckinList, User
 
+from .pwa import ServiceWorkerView, WebAppManifestView
 from .views import IndexView
 
 
@@ -65,4 +66,8 @@ urlpatterns = [
             token_login_redirect, name='token_login'),
     re_path(r'^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/wwpcheckin/$',
             IndexView.as_view(), name='index'),
+    re_path(r'^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/wwpcheckin/manifest\.webmanifest$',
+            WebAppManifestView.as_view(), name='manifest'),
+    re_path(r'^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/wwpcheckin/sw\.js$',
+            ServiceWorkerView.as_view(), name='serviceworker'),
 ]

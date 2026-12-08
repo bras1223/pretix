@@ -68,7 +68,6 @@ INSTALLED_APPS = [
     'pretix.plugins.webcheckin',
     'pretix.plugins.webcheckinbrand',
     'pretix.plugins.wwpcheckin',
-    'pretix.plugins.posautoadd',
     'django_countries',
     'oauth2_provider',
     'phonenumber_field',

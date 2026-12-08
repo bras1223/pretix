@@ -13,7 +13,7 @@ function startScanner () {
 		return
 	}
 
-	const config = { fps: 10, qrbox: 250, aspectRatio: 1.333334 }
+	const config = { fps: 10, qrbox: 180, aspectRatio: 1.777778 }
 	qrCodeScanner.value = new window.Html5Qrcode('reader')
 
 	qrCodeScanner.value.start(
