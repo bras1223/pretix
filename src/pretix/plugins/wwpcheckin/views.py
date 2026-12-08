@@ -19,15 +19,20 @@
 # You should have received a copy of the GNU Affero General Public License along with this program.  If not, see
 # <https://www.gnu.org/licenses/>.
 #
+from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import get_object_or_404
+from django.http import Http404
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.generic import TemplateView
+from django_scopes import scope
 
 from pretix.base.models import Event
 from pretix.helpers.countries import CachedCountries
+from pretix.helpers.i18n import (
+    get_javascript_format, get_javascript_output_format, get_moment_locale,
+)
 
 
 class IndexView(LoginRequiredMixin, TemplateView):
@@ -40,16 +45,19 @@ class IndexView(LoginRequiredMixin, TemplateView):
         return reverse('control:auth.login')
 
     def dispatch(self, request, *args, **kwargs):
-        event = get_object_or_404(
-            Event.objects.select_related('organizer'),
-            slug=kwargs['event'],
-            organizer__slug=kwargs['organizer'],
-        )
+        with scope(organizer=None):
+            event = Event.objects.filter(
+                slug=kwargs['event'],
+                organizer__slug=kwargs['organizer'],
+            ).select_related('organizer').first()
+        if not event:
+            raise Http404(_('The selected event was not found or you have no permission to administrate it.'))
+
         request.event = event
         request.organizer = event.organizer
 
-        response = super().dispatch(request, *args, **kwargs)
-        return response
+        with scope(organizer=event.organizer):
+            return super().dispatch(request, *args, **kwargs)
 
     def get(self, request, *args, **kwargs):
         if not request.user.has_event_permission(
@@ -63,6 +71,14 @@ class IndexView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        # Control context processor only runs under /control/; provide what the template needs.
+        ctx['settings'] = settings
+        ctx['html_head'] = ''
+        ctx['js_datetime_format'] = get_javascript_format('DATETIME_INPUT_FORMATS')
+        ctx['js_date_format'] = get_javascript_format('DATE_INPUT_FORMATS')
+        ctx['js_long_date_format'] = get_javascript_output_format('DATE_FORMAT')
+        ctx['js_time_format'] = get_javascript_format('TIME_INPUT_FORMATS')
+        ctx['js_locale'] = get_moment_locale()
         ctx['countries'] = [
             {
                 'key': key,

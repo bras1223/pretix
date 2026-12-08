@@ -6,6 +6,8 @@ from django.urls import reverse
 from django.views import View
 from django.templatetags.static import static
 
+from django_scopes import scope
+
 from pretix.base.models import Event
 
 
@@ -24,7 +26,8 @@ class WebAppManifestView(View):
         scope_url = start_url
         icon_192 = request.build_absolute_uri(static('pretixbase/img/icons/android-chrome-192x192.png'))
         icon_512 = request.build_absolute_uri(static('pretixbase/img/icons/android-chrome-512x512.png'))
-        event_obj = Event.objects.filter(slug=event, organizer__slug=organizer).first()
+        with scope(organizer=None):
+            event_obj = Event.objects.filter(slug=event, organizer__slug=organizer).first()
         event_name = str(event_obj.name) if event_obj else event
 
         data = {
