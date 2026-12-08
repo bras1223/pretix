@@ -390,7 +390,8 @@ async function checkGroup (positions: Position[]) {
 }
 
 async function checkAll (positions?: Position[]) {
-	const tickets = positions ?? uncheckedOrderTickets.value
+	// @click passes a MouseEvent if called as checkAll without (); only use real position arrays
+	const tickets = Array.isArray(positions) ? positions : uncheckedOrderTickets.value
 	if (!tickets.length || !checkinlist.value) return
 
 	checkAllLoading.value = true
@@ -571,7 +572,7 @@ onUnmounted(() => {
 				v-if="uncheckedOrderTickets.length",
 				type="button",
 				:disabled="checkAllLoading || checkLoading",
-				@click="checkAll"
+				@click="checkAll()"
 			)
 				span.fa.fa-check-square-o
 				|  {{ STRINGS['order.check_all'] }}
