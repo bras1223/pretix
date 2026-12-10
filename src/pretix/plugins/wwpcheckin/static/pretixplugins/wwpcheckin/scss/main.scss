@@ -270,17 +270,18 @@ a.searchresult, .check-result {
       padding-left: 18px;
     }
 
+    // Use $in-brand-* hex values — $brand-* are CSS vars and break lighten()/darken()
     &.order-subevent-alert-future {
-      background: lighten($brand-warning, 32%);
-      border-color: $brand-warning;
-      color: darken($brand-warning, 28%);
+      background: lighten($in-brand-warning, 32%);
+      border-color: $in-brand-warning;
+      color: darken($in-brand-warning, 28%);
     }
 
     &.order-subevent-alert-past,
     &.order-subevent-alert-mixed {
-      background: lighten($brand-danger, 36%);
-      border-color: $brand-danger;
-      color: darken($brand-danger, 18%);
+      background: lighten($in-brand-danger, 36%);
+      border-color: $in-brand-danger;
+      color: darken($in-brand-danger, 18%);
     }
   }
 }
