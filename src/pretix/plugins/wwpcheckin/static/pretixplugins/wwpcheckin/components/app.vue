@@ -51,10 +51,23 @@ const inputEl = ref<HTMLInputElement>()
 const query = ref('')
 const manualKeyboard = ref(false)
 
+function canStealFocus (): boolean {
+	// Keep focus in unpaid/questions modals; otherwise scanners must always hit the capture field
+	if (showUnpaidModal.value || showQuestionsModal.value) return false
+	const active = document.activeElement as HTMLElement | null
+	if (!active || active === inputEl.value) return true
+	const tag = active.nodeName?.toLowerCase()
+	if ((tag === 'input' || tag === 'textarea' || tag === 'select') && active !== inputEl.value) {
+		return false
+	}
+	return true
+}
+
 function refocus () {
+	if (!checkinlist.value || !canStealFocus()) return
 	nextTick(() => {
 		const el = inputEl.value
-		if (!el) return
+		if (!el || !canStealFocus()) return
 		if (!manualKeyboard.value) {
 			// Prevent Samsung soft keyboard while still accepting HID/BT scanners
 			el.setAttribute('readonly', 'readonly')
@@ -218,13 +231,12 @@ async function loadOrderTickets (code: string) {
 			lookupError.value = STRINGS['input.invalid']
 			orderTickets.value = []
 		}
-		nextTick(() => {
-			inputEl.value?.blur()
-		})
+		refocus()
 	} catch (e) {
 		orderLoading.value = false
 		orderTickets.value = []
 		lookupError.value = String(e)
+		refocus()
 	}
 }
 
@@ -302,13 +314,12 @@ async function lookupTicket () {
 		query.value = ''
 		lookupLoading.value = false
 		lookupError.value = STRINGS['input.invalid']
-		nextTick(() => {
-			inputEl.value?.blur()
-		})
+		refocus()
 	} catch (e) {
 		lookupLoading.value = false
 		query.value = ''
 		lookupError.value = String(e)
+		refocus()
 	}
 }
 
@@ -331,10 +342,6 @@ async function check (
 	checkLoading.value = true
 	checkError.value = null
 	checkResult.value = {} as RedeemResponse
-
-	nextTick(() => {
-		inputEl.value?.blur()
-	})
 
 	try {
 		const data = await api.redeemPosition(
@@ -374,14 +381,17 @@ async function check (
 			})
 		} else if (data.status === 'error' && data.reason === 'invalid' && fallbackToSearch) {
 			lookupError.value = STRINGS['input.invalid']
+			refocus()
 		} else {
 			await refreshOrderTickets()
 			closeOrderIfFullyCheckedIn()
+			refocus()
 		}
 	} catch (e) {
 		checkLoading.value = false
 		checkResult.value = {} as RedeemResponse
 		checkError.value = String(e)
+		refocus()
 	}
 }
 
@@ -432,6 +442,9 @@ async function checkAll (positions?: Position[]) {
 					}
 				}
 				await refreshOrderTickets()
+				nextTick(() => {
+					document.querySelector<HTMLElement>('.modal-questions input, .modal-questions select, .modal-questions textarea')?.focus()
+				})
 				return
 			}
 
@@ -441,12 +454,16 @@ async function checkAll (positions?: Position[]) {
 				pendingCheckSecret.value = position.secret
 				showUnpaidModal.value = true
 				await refreshOrderTickets()
+				nextTick(() => {
+					document.querySelector<HTMLButtonElement>('.modal-unpaid .btn-primary')?.focus()
+				})
 				return
 			}
 		} catch (e) {
 			checkAllLoading.value = false
 			checkError.value = String(e)
 			await refreshOrderTickets()
+			refocus()
 			return
 		}
 	}
@@ -455,6 +472,7 @@ async function checkAll (positions?: Position[]) {
 	checkResult.value = lastResult
 	await refreshOrderTickets()
 	closeOrderIfFullyCheckedIn()
+	refocus()
 }
 
 function clear () {
@@ -472,18 +490,38 @@ function clear () {
 	orderLoading.value = false
 	checkAllLoading.value = false
 	pendingCheckSecret.value = null
+	refocus()
+}
+
+function keepScannerFocused (e: Event) {
+	const target = e.target as HTMLElement | null
+	if (!target) {
+		refocus()
+		return
+	}
+	// Allow interacting with modal fields / manual keyboard input
+	if (showUnpaidModal.value || showQuestionsModal.value) return
+	if (manualKeyboard.value && (target === inputEl.value || inputEl.value?.contains(target))) return
+	const tag = target.nodeName?.toLowerCase()
+	if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+		if (target !== inputEl.value) return
+	}
+	refocus()
 }
 
 onMounted(() => {
 	window.addEventListener('focus', globalKeydown)
 	document.addEventListener('visibilitychange', globalKeydown)
 	document.addEventListener('keydown', globalKeydown)
+	document.addEventListener('pointerup', keepScannerFocused)
+	refocus()
 })
 
 onUnmounted(() => {
 	window.removeEventListener('focus', globalKeydown)
 	document.removeEventListener('visibilitychange', globalKeydown)
 	document.removeEventListener('keydown', globalKeydown)
+	document.removeEventListener('pointerup', keepScannerFocused)
 })
 </script>
 <template lang="pug">
