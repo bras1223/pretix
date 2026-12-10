@@ -21,6 +21,8 @@
 #
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth import logout
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.urls import reverse
@@ -33,6 +35,10 @@ from pretix.helpers.countries import CachedCountries
 from pretix.helpers.i18n import (
     get_javascript_format, get_javascript_output_format, get_moment_locale,
 )
+from pretix.helpers.security import (
+    Session2FASetupRequired, SessionInvalid, SessionPasswordChangeRequired,
+    SessionReauthRequired, assert_session_valid,
+)
 
 
 class IndexView(LoginRequiredMixin, TemplateView):
@@ -43,6 +49,9 @@ class IndexView(LoginRequiredMixin, TemplateView):
 
     def get_login_url(self):
         return reverse('control:auth.login')
+
+    def _login_redirect(self, request):
+        return redirect_to_login(request.get_full_path(), self.get_login_url(), 'next')
 
     def dispatch(self, request, *args, **kwargs):
         with scope(organizer=None):
@@ -55,6 +64,25 @@ class IndexView(LoginRequiredMixin, TemplateView):
 
         request.event = event
         request.organizer = event.organizer
+
+        if not request.user.is_authenticated:
+            return self._login_redirect(request)
+
+        try:
+            assert_session_valid(request)
+        except SessionInvalid:
+            logout(request)
+            return self._login_redirect(request)
+        except SessionReauthRequired:
+            return self._login_redirect(request)
+        except SessionPasswordChangeRequired:
+            return self._login_redirect(request)
+        except Session2FASetupRequired:
+            return self._login_redirect(request)
+
+        # Keep WWP sessions alive for two weeks from the last successful use.
+        request.session.set_expiry(14 * 24 * 60 * 60)
+        request.session["pretix_auth_long_session"] = True
 
         with scope(organizer=event.organizer):
             return super().dispatch(request, *args, **kwargs)

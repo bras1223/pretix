@@ -19,7 +19,7 @@
 # You should have received a copy of the GNU Affero General Public License along with this program.  If not, see
 # <https://www.gnu.org/licenses/>.
 #
-from django.contrib.auth import login as auth_login, logout as auth_logout
+from django.contrib.auth import logout as auth_logout
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import re_path, reverse
@@ -27,6 +27,7 @@ from django.views.generic import RedirectView
 from django_scopes import scopes_disabled
 
 from pretix.base.models import CheckinList, User
+from pretix.helpers.security import session_login
 
 from .pwa import ServiceWorkerView, WebAppManifestView
 from .views import IndexView
@@ -53,7 +54,8 @@ def token_login_redirect(request, token):
             return HttpResponse("No check-in list configured for this user.", status=403)
 
         auth_logout(request)
-        auth_login(request, user)
+        session_login(request, user, keep_logged_in=True)
+        request.session.set_expiry(14 * 24 * 60 * 60)
         target = reverse('plugins:wwpcheckin:index', kwargs={
             'organizer': checkin_list.event.organizer.slug,
             'event': checkin_list.event.slug,

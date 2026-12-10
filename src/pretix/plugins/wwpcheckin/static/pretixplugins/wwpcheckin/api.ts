@@ -220,12 +220,13 @@ export interface RedeemResponse {
 }
 
 const CSRF_TOKEN = document.querySelector<HTMLInputElement>('input[name=csrfmiddlewaretoken]')?.value ?? ''
+let authRedirectInProgress = false
 
 function handleAuthError (response: Response): void {
-	if ([401, 403].includes(response.status)) {
-		window.location.href = '/control/login?next=' + encodeURIComponent(
-			window.location.pathname + window.location.search
-		) + window.location.hash
+	if ([401, 403].includes(response.status) && !authRedirectInProgress) {
+		authRedirectInProgress = true
+		const nextUrl = window.location.pathname + window.location.search + window.location.hash
+		window.location.replace('/control/login?next=' + encodeURIComponent(nextUrl))
 	}
 }
 
