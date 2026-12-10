@@ -54,7 +54,7 @@ async function ensureCategories () {
 // WWP check-in is entry-only
 const type = ref<'entry'>('entry')
 
-// Input/query — hidden capture field keeps BT scanners working without soft keyboard
+// Visible text input: soft keyboard by default, HID/BT scanners still type into it
 const inputEl = ref<HTMLInputElement>()
 const query = ref('')
 
@@ -73,12 +73,7 @@ function canStealFocus (): boolean {
 function focusCaptureField () {
 	const el = inputEl.value
 	if (!el || !canStealFocus()) return false
-	// Prevent Samsung soft keyboard while still accepting HID/BT scanners
-	el.setAttribute('readonly', 'readonly')
 	el.focus({ preventScroll: true })
-	requestAnimationFrame(() => {
-		el.removeAttribute('readonly')
-	})
 	return document.activeElement === el
 }
 
@@ -570,20 +565,17 @@ onUnmounted(() => {
 	CheckinlistSelect(v-if="!checkinlist", @selected="selectList")
 
 	.scan-capture(v-if="checkinlist")
-		.scan-display(
-			:class="{ filled: !!query }",
-			@click="refocus()"
-		)
-			| {{ query || STRINGS['input.scan_hint'] }}
-		input.scan-input-hidden(
+		input.form-control.input-lg.scan-input(
 			ref="inputEl",
 			v-model="query",
 			type="text",
 			autocomplete="off",
 			autocorrect="off",
-			autocapitalize="off",
+			autocapitalize="characters",
 			spellcheck="false",
-			inputmode="none",
+			inputmode="text",
+			enterkeyhint="go",
+			:placeholder="STRINGS['input.placeholder']",
 			:aria-label="STRINGS['input.placeholder']",
 			@keyup="inputKeyup"
 		)
