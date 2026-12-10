@@ -1,8 +1,16 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
 import { api } from '../api'
 import type { CheckinList, ItemCategory, Position, RedeemResponse, AnswerQuestion } from '../api'
-import { STRINGS, i18nstringLocalize, formatSubevent, formatAnswer } from '../i18n'
+import {
+	STRINGS,
+	i18nstringLocalize,
+	formatSubevent,
+	formatSubeventDate,
+	formatAnswer,
+	getSubeventTiming,
+} from '../i18n'
+import type { SubEvent } from '../i18n'
 import { groupOrderTickets } from '../orderGroups'
 
 import CheckinlistSelect from './checkinlist-select.vue'
@@ -49,7 +57,6 @@ const type = ref<'entry'>('entry')
 // Input/query — hidden capture field keeps BT scanners working without soft keyboard
 const inputEl = ref<HTMLInputElement>()
 const query = ref('')
-const manualKeyboard = ref(false)
 
 function canStealFocus (): boolean {
 	// Keep focus in unpaid/questions modals; otherwise scanners must always hit the capture field
@@ -63,37 +70,34 @@ function canStealFocus (): boolean {
 	return true
 }
 
+function focusCaptureField () {
+	const el = inputEl.value
+	if (!el || !canStealFocus()) return false
+	// Prevent Samsung soft keyboard while still accepting HID/BT scanners
+	el.setAttribute('readonly', 'readonly')
+	el.focus({ preventScroll: true })
+	requestAnimationFrame(() => {
+		el.removeAttribute('readonly')
+	})
+	return document.activeElement === el
+}
+
 function refocus () {
 	if (!checkinlist.value || !canStealFocus()) return
 	nextTick(() => {
-		const el = inputEl.value
-		if (!el || !canStealFocus()) return
-		if (!manualKeyboard.value) {
-			// Prevent Samsung soft keyboard while still accepting HID/BT scanners
-			el.setAttribute('readonly', 'readonly')
-			el.focus({ preventScroll: true })
-			requestAnimationFrame(() => {
-				el.removeAttribute('readonly')
-			})
-		} else {
-			el.focus({ preventScroll: true })
-		}
+		if (focusCaptureField()) return
+		// Input may not be mounted yet on first list select — retry shortly
+		requestAnimationFrame(() => {
+			if (!focusCaptureField()) {
+				setTimeout(() => { focusCaptureField() }, 50)
+			}
+		})
 	})
 }
 
-function toggleManualKeyboard () {
-	manualKeyboard.value = !manualKeyboard.value
-	nextTick(() => {
-		const el = inputEl.value
-		if (!el) return
-		if (manualKeyboard.value) {
-			el.removeAttribute('readonly')
-			el.focus()
-		} else {
-			refocus()
-		}
-	})
-}
+watch(checkinlist, (list) => {
+	if (list) refocus()
+})
 
 function inputKeyup (e: KeyboardEvent) {
 	if (e.key === 'Enter') {
@@ -212,6 +216,41 @@ const groupedOrder = computed(() => {
 		return { ticketGroups: [], upsellCategories: [] }
 	}
 	return groupOrderTickets(orderTickets.value, categories.value)
+})
+
+const orderSubeventAlert = computed(() => {
+	if (!orderTickets.value?.length) return null
+
+	const byKey = new Map<string, { subevent: SubEvent; timing: 'future' | 'past' }>()
+	for (const p of orderTickets.value) {
+		const se = p.subevent
+		if (!se?.date_from) continue
+		const timing = getSubeventTiming(se)
+		if (timing === 'current') continue
+		const key = String(se.id ?? `${i18nstringLocalize(se.name)}|${se.date_from}|${se.date_to ?? ''}`)
+		if (!byKey.has(key)) {
+			byKey.set(key, { subevent: se, timing })
+		}
+	}
+
+	const items = [...byKey.values()]
+	if (!items.length) return null
+
+	const hasFuture = items.some(i => i.timing === 'future')
+	const hasPast = items.some(i => i.timing === 'past')
+	let title = STRINGS['order.subevent_mixed']
+	if (hasFuture && !hasPast) title = STRINGS['order.subevent_future']
+	else if (hasPast && !hasFuture) title = STRINGS['order.subevent_past']
+
+	return {
+		title,
+		tone: hasFuture && hasPast ? 'mixed' : hasFuture ? 'future' : 'past',
+		items: items.map(({ subevent, timing }) => ({
+			timing,
+			name: i18nstringLocalize(subevent.name),
+			date: formatSubeventDate(subevent),
+		})),
+	}
 })
 
 async function loadOrderTickets (code: string) {
@@ -499,9 +538,8 @@ function keepScannerFocused (e: Event) {
 		refocus()
 		return
 	}
-	// Allow interacting with modal fields / manual keyboard input
+	// Allow interacting with modal fields
 	if (showUnpaidModal.value || showQuestionsModal.value) return
-	if (manualKeyboard.value && (target === inputEl.value || inputEl.value?.contains(target))) return
 	const tag = target.nodeName?.toLowerCase()
 	if (tag === 'input' || tag === 'textarea' || tag === 'select') {
 		if (target !== inputEl.value) return
@@ -526,15 +564,6 @@ onUnmounted(() => {
 </script>
 <template lang="pug">
 .container
-	.scanner-toolbar(v-if="checkinlist")
-		button.btn.btn-default.btn-lg(
-			type="button",
-			:class="{ active: manualKeyboard }",
-			@click="toggleManualKeyboard"
-		)
-			span.fa.fa-keyboard-o
-			|  {{ manualKeyboard ? STRINGS['input.keyboard_hide'] : STRINGS['input.keyboard_show'] }}
-
 	h1 {{ props.eventName }}
 		small.wwp-badge  {{ STRINGS['wwp.badge'] }}
 
@@ -542,10 +571,10 @@ onUnmounted(() => {
 
 	.scan-capture(v-if="checkinlist")
 		.scan-display(
-			:class="{ typing: manualKeyboard, filled: !!query }",
-			@click="manualKeyboard ? undefined : refocus()"
+			:class="{ filled: !!query }",
+			@click="refocus()"
 		)
-			| {{ query || (manualKeyboard ? STRINGS['input.placeholder'] : STRINGS['input.scan_hint']) }}
+			| {{ query || STRINGS['input.scan_hint'] }}
 		input.scan-input-hidden(
 			ref="inputEl",
 			v-model="query",
@@ -554,8 +583,7 @@ onUnmounted(() => {
 			autocorrect="off",
 			autocapitalize="off",
 			spellcheck="false",
-			:inputmode="manualKeyboard ? 'text' : 'none'",
-			:class="{ 'is-manual': manualKeyboard }",
+			inputmode="none",
 			:aria-label="STRINGS['input.placeholder']",
 			@keyup="inputKeyup"
 		)
@@ -606,6 +634,18 @@ onUnmounted(() => {
 			.check-result-flash(v-if="checkResult", :class="'check-result-' + checkResultColor")
 				| {{ checkResultText }}
 				span(v-if="checkResultItemvar")  — {{ checkResultItemvar }}
+			.alert.order-subevent-alert(
+				v-if="orderSubeventAlert",
+				:class="'order-subevent-alert-' + orderSubeventAlert.tone",
+				role="alert"
+			)
+				strong
+					span.fa.fa-warning
+					|  {{ orderSubeventAlert.title }}
+				ul
+					li(v-for="(item, idx) in orderSubeventAlert.items", :key="idx")
+						| {{ item.name }}
+						span.text-muted  · {{ item.date }}
 			button.btn.btn-success.btn-lg.btn-block(
 				v-if="uncheckedOrderTickets.length",
 				type="button",

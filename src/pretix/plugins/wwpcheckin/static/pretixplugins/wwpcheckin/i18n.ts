@@ -63,6 +63,9 @@ const NL: Record<string, string> = {
 	'No': 'Nee',
 	'WWP Check-in': 'WWP Check-in',
 	'Extras': 'Extra\'s',
+	'This order is for a future date': 'Deze bestelling is voor een toekomstige datum',
+	'This order is for a past date': 'Deze bestelling is voor een verleden datum',
+	'This order contains tickets for future and past dates': 'Deze bestelling bevat tickets voor toekomstige én verleden data',
 }
 
 function isDutch (): boolean {
@@ -110,6 +113,9 @@ export const STRINGS: Record<string, string> = {
 	'order.qty': '×',
 	'order.check_group': gettext('Check in these tickets'),
 	'order.extras': gettext('Extras'),
+	'order.subevent_future': gettext('This order is for a future date'),
+	'order.subevent_past': gettext('This order is for a past date'),
+	'order.subevent_mixed': gettext('This order contains tickets for future and past dates'),
 	'check.headline': gettext('Result'),
 	'check.attention': gettext('This ticket requires special attention'),
 	'scantype.switch': gettext('Switch direction'),
@@ -117,8 +123,6 @@ export const STRINGS: Record<string, string> = {
 	'scantype.exit': gettext('Exit'),
 	'input.placeholder': gettext('Scan ticket or enter order code…'),
 	'input.scan_hint': gettext('Ready for barcode scanner…'),
-	'input.keyboard_show': gettext('Keyboard'),
-	'input.keyboard_hide': gettext('Hide keyboard'),
 	'input.invalid': gettext('Unknown ticket or order code'),
 	'wwp.badge': gettext('WWP Check-in'),
 	'pagination.next': gettext('Load more'),
@@ -156,15 +160,41 @@ export const STRINGS: Record<string, string> = {
 }
 
 export interface SubEvent {
+	id?: number
 	name: Record<string, string>
 	date_from: string
+	date_to?: string | null
 }
 
 export function formatSubevent (subevent: SubEvent | null | undefined): string {
 	if (!subevent) return ''
 	const name = i18nstringLocalize(subevent.name)
-	const date = moment.utc(subevent.date_from).tz(timezone).format(datetimeFormat)
-	return `${name} · ${date}`
+	const date = formatSubeventDate(subevent)
+	return date ? `${name} · ${date}` : name
+}
+
+export function formatSubeventDate (subevent: SubEvent): string {
+	const from = moment.utc(subevent.date_from).tz(timezone)
+	if (subevent.date_to) {
+		const to = moment.utc(subevent.date_to).tz(timezone)
+		if (from.isSame(to, 'day')) {
+			return `${from.format(dateFormat)} ${from.format(timeFormat)} – ${to.format(timeFormat)}`
+		}
+		return `${from.format(datetimeFormat)} – ${to.format(datetimeFormat)}`
+	}
+	return from.format(datetimeFormat)
+}
+
+export type SubeventTiming = 'future' | 'past' | 'current'
+
+export function getSubeventTiming (subevent: SubEvent, now = moment()): SubeventTiming {
+	const from = moment.utc(subevent.date_from).tz(timezone)
+	const to = subevent.date_to
+		? moment.utc(subevent.date_to).tz(timezone)
+		: from.clone()
+	if (from.isAfter(now)) return 'future'
+	if (to.isBefore(now)) return 'past'
+	return 'current'
 }
 
 export interface Question {

@@ -74,10 +74,6 @@ input, textarea, [contenteditable="true"] {
     &.filled {
       color: $text-color;
     }
-
-    &.typing {
-      border-color: $brand-primary;
-    }
   }
 
   .scan-input-hidden {
@@ -92,22 +88,6 @@ input, textarea, [contenteditable="true"] {
     margin: 0;
     caret-color: transparent;
 
-    &.is-manual {
-      opacity: 1;
-      padding: 10px 14px;
-      border: 1px solid $brand-primary;
-      border-radius: $border-radius-base;
-      background: #fff;
-      caret-color: auto;
-    }
-  }
-}
-
-.scanner-toolbar {
-  margin-bottom: 15px;
-
-  .btn.active {
-    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.15);
   }
 }
 
@@ -273,6 +253,34 @@ a.searchresult, .check-result {
     }
     &.check-result-purple {
       background: $brand-primary;
+    }
+  }
+
+  .order-subevent-alert {
+    margin-bottom: 12px;
+    text-align: left;
+
+    strong {
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    &.order-subevent-alert-future {
+      background: lighten($brand-warning, 32%);
+      border-color: $brand-warning;
+      color: darken($brand-warning, 28%);
+    }
+
+    &.order-subevent-alert-past,
+    &.order-subevent-alert-mixed {
+      background: lighten($brand-danger, 36%);
+      border-color: $brand-danger;
+      color: darken($brand-danger, 18%);
     }
   }
 }
