@@ -49,6 +49,17 @@ function itemName (position: Position): string {
 	return position.item.internal_name || i18nstringLocalize(position.item.name)
 }
 
+/** Deposit products that should not appear as add-ons / extras in WWP */
+const HIDDEN_WWP_PRODUCT_RE = /^borg\b.*\b(5|10)\b/i
+
+export function isHiddenWwpProduct (position: Position): boolean {
+	const names = [
+		position.item.internal_name,
+		i18nstringLocalize(position.item.name),
+	].filter(Boolean) as string[]
+	return names.some((name) => HIDDEN_WWP_PRODUCT_RE.test(name.trim()))
+}
+
 function variationName (position: Position): string {
 	return position.variation ? i18nstringLocalize(position.variation.value) : ''
 }
@@ -97,8 +108,9 @@ export function groupOrderTickets (
 	positions: Position[],
 	categories: ItemCategory[]
 ): { ticketGroups: TicketGroup[], upsellCategories: UpsellCategoryGroup[] } {
-	const addons = positions.filter(p => p.addon_to != null)
-	const topLevel = positions.filter(p => p.addon_to == null)
+	const visible = positions.filter(p => !isHiddenWwpProduct(p))
+	const addons = visible.filter(p => p.addon_to != null)
+	const topLevel = visible.filter(p => p.addon_to == null)
 	const upsell = topLevel.filter(p => isUpsellingPosition(p, categories))
 	const tickets = topLevel.filter(p => !isUpsellingPosition(p, categories))
 

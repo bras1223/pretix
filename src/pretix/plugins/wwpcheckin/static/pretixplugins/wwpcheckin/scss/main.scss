@@ -52,11 +52,16 @@ input, textarea, [contenteditable="true"] {
 }
 
 .scan-capture {
+  position: relative;
   margin-bottom: 20px;
 
   .scan-input {
     font-size: 18px;
     height: 48px;
+  }
+
+  .keyboard-unlock {
+    margin-top: 10px;
   }
 }
 

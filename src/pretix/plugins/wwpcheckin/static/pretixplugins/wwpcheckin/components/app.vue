@@ -11,7 +11,7 @@ import {
 	getSubeventTiming,
 } from '../i18n'
 import type { SubEvent } from '../i18n'
-import { groupOrderTickets } from '../orderGroups'
+import { groupOrderTickets, isHiddenWwpProduct } from '../orderGroups'
 
 import CheckinlistSelect from './checkinlist-select.vue'
 import OrderTicketGroup from './order-ticket-group.vue'
@@ -33,8 +33,12 @@ const checkinlist = ref<CheckinList | null>(null)
 function selectList (list: CheckinList) {
 	checkinlist.value = list
 	location.hash = '#' + list.id
-	refocus()
+	keyboardUnlocked.value = false
 	ensureCategories()
+	// Soft keyboard only opens from a real user gesture — show unlock if needed after mount
+	nextTick(() => {
+		refocus()
+	})
 }
 
 const categories = ref<ItemCategory[]>([])
@@ -54,9 +58,10 @@ async function ensureCategories () {
 // WWP check-in is entry-only
 const type = ref<'entry'>('entry')
 
-// Visible text input: soft keyboard by default, HID/BT scanners still type into it
+// Visible text input — mobile soft keyboard only opens from a user gesture
 const inputEl = ref<HTMLInputElement>()
 const query = ref('')
+const keyboardUnlocked = ref(false)
 
 function canStealFocus (): boolean {
 	// Keep focus in unpaid/questions modals; otherwise scanners must always hit the capture field
@@ -70,28 +75,42 @@ function canStealFocus (): boolean {
 	return true
 }
 
-function focusCaptureField () {
+function focusCaptureField (): boolean {
 	const el = inputEl.value
 	if (!el || !canStealFocus()) return false
-	el.focus({ preventScroll: true })
+	el.focus()
 	return document.activeElement === el
+}
+
+function unlockKeyboard (e?: Event) {
+	// Must run synchronously inside pointer/touch/click for iOS/Android keyboard
+	keyboardUnlocked.value = true
+	const el = inputEl.value
+	if (!el) return
+	el.focus()
+	// Some Android WebViews need a click() nudge inside the same gesture
+	try {
+		el.click()
+	} catch {
+		/* ignore */
+	}
+	e?.preventDefault?.()
 }
 
 function refocus () {
 	if (!checkinlist.value || !canStealFocus()) return
+	if (!keyboardUnlocked.value) return
+	// Prefer sync focus when called from a user gesture (pointerup)
+	if (focusCaptureField()) return
 	nextTick(() => {
-		if (focusCaptureField()) return
-		// Input may not be mounted yet on first list select — retry shortly
-		requestAnimationFrame(() => {
-			if (!focusCaptureField()) {
-				setTimeout(() => { focusCaptureField() }, 50)
-			}
-		})
+		focusCaptureField()
 	})
 }
 
 watch(checkinlist, (list) => {
-	if (list) refocus()
+	if (list) {
+		keyboardUnlocked.value = false
+	}
 })
 
 function inputKeyup (e: KeyboardEvent) {
@@ -137,12 +156,18 @@ const checkResult = ref<RedeemResponse | null>(null)
 
 const checkResultAddons = computed(() => {
 	if (!checkResult.value?.position?.addons) return ''
-	return checkResult.value.position.addons.map((addon) => {
-		if (addon.variation) {
-			return `+ ${addon.item.internal_name || i18nstringLocalize(addon.item.name)} – ${i18nstringLocalize(addon.variation.value)}`
-		}
-		return '+ ' + (addon.item.internal_name || i18nstringLocalize(addon.item.name))
-	}).join('\n')
+	return checkResult.value.position.addons
+		.filter((addon) => {
+			const name = addon.item.internal_name || i18nstringLocalize(addon.item.name)
+			return !/^borg\s*€?\s*(5|10)/i.test(String(name).trim())
+		})
+		.map((addon) => {
+			if (addon.variation) {
+				return `+ ${addon.item.internal_name || i18nstringLocalize(addon.item.name)} – ${i18nstringLocalize(addon.variation.value)}`
+			}
+			return '+ ' + (addon.item.internal_name || i18nstringLocalize(addon.item.name))
+		})
+		.join('\n')
 })
 
 const checkResultSubevent = computed(() => formatSubevent(checkResult.value?.position?.subevent))
@@ -203,7 +228,7 @@ const pendingCheckSecret = ref<string | null>(null)
 
 const uncheckedOrderTickets = computed(() => {
 	if (!orderTickets.value) return []
-	return orderTickets.value.filter(p => !p.checkins?.length)
+	return orderTickets.value.filter(p => !p.checkins?.length && !isHiddenWwpProduct(p))
 })
 
 const groupedOrder = computed(() => {
@@ -288,7 +313,7 @@ async function refreshOrderTickets () {
 
 function closeOrderIfFullyCheckedIn () {
 	if (!orderTickets.value?.length) return
-	const remaining = orderTickets.value.filter(p => !p.checkins?.length)
+	const remaining = orderTickets.value.filter(p => !p.checkins?.length && !isHiddenWwpProduct(p))
 	if (!remaining.length) {
 		clear()
 	}
@@ -524,13 +549,16 @@ function clear () {
 	orderLoading.value = false
 	checkAllLoading.value = false
 	pendingCheckSecret.value = null
-	refocus()
+	if (keyboardUnlocked.value) {
+		refocus()
+	}
 }
 
 function keepScannerFocused (e: Event) {
+	if (!keyboardUnlocked.value) return
 	const target = e.target as HTMLElement | null
 	if (!target) {
-		refocus()
+		focusCaptureField()
 		return
 	}
 	// Allow interacting with modal fields
@@ -539,7 +567,8 @@ function keepScannerFocused (e: Event) {
 	if (tag === 'input' || tag === 'textarea' || tag === 'select') {
 		if (target !== inputEl.value) return
 	}
-	refocus()
+	// Sync focus inside the gesture so the soft keyboard can stay/reopen
+	focusCaptureField()
 }
 
 onMounted(() => {
@@ -547,7 +576,6 @@ onMounted(() => {
 	document.addEventListener('visibilitychange', globalKeydown)
 	document.addEventListener('keydown', globalKeydown)
 	document.addEventListener('pointerup', keepScannerFocused)
-	refocus()
 })
 
 onUnmounted(() => {
@@ -565,6 +593,14 @@ onUnmounted(() => {
 	CheckinlistSelect(v-if="!checkinlist", @selected="selectList")
 
 	.scan-capture(v-if="checkinlist")
+		button.btn.btn-primary.btn-lg.btn-block.keyboard-unlock(
+			v-if="!keyboardUnlocked",
+			type="button",
+			@pointerdown="unlockKeyboard",
+			@click="unlockKeyboard"
+		)
+			span.fa.fa-barcode
+			|  {{ STRINGS['input.unlock_keyboard'] }}
 		input.form-control.input-lg.scan-input(
 			ref="inputEl",
 			v-model="query",
@@ -577,7 +613,8 @@ onUnmounted(() => {
 			enterkeyhint="go",
 			:placeholder="STRINGS['input.placeholder']",
 			:aria-label="STRINGS['input.placeholder']",
-			@keyup="inputKeyup"
+			@keyup="inputKeyup",
+			@focus="keyboardUnlocked = true"
 		)
 
 	.panel.panel-primary.check-result(v-if="checkResult !== null && !orderTickets")
