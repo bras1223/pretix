@@ -330,7 +330,8 @@ a.searchresult, .check-result {
   &.status-p, &.status-pending_valid {
     background: $brand-success;
   }
-  &.status-c, &.status-e, &.status-n, &.status-require_approval {
+  &.status-c, &.status-e, &.status-n, &.status-require_approval,
+  &.status-out_of_slot {
     background: $brand-danger;
   }
   &.status-redeemed {

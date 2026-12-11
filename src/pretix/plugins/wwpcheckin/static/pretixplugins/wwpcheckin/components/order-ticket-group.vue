@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { Position } from '../api'
 import type { TicketGroup } from '../orderGroups'
-import { STRINGS, i18nstringLocalize } from '../i18n'
+import { STRINGS, i18nstringLocalize, getSubeventTiming } from '../i18n'
 
 const props = defineProps<{
 	group: TicketGroup
@@ -22,6 +22,30 @@ const title = computed(() => {
 
 const allRedeemed = computed(() => props.group.unchecked.length === 0)
 
+function isOutOfSlot (position: Position): boolean {
+	if (!position.subevent?.date_from) return false
+	return getSubeventTiming(position.subevent) !== 'current'
+}
+
+const groupOutOfSlot = computed(() => {
+	const positions = props.group.unchecked.length
+		? props.group.unchecked
+		: props.group.lines.map(l => l.position)
+	return positions.some(isOutOfSlot)
+})
+
+const groupStatusClass = computed(() => {
+	if (allRedeemed.value) return 'status-redeemed'
+	if (groupOutOfSlot.value) return 'status-out_of_slot'
+	return 'status-p'
+})
+
+const groupStatusLabel = computed(() => {
+	if (allRedeemed.value) return STRINGS['status.redeemed']
+	if (groupOutOfSlot.value) return STRINGS['status.out_of_slot']
+	return STRINGS['status.p']
+})
+
 /** Bundle identical add-ons across tickets in this group */
 const bundledAddons = computed(() => {
 	const map = new Map<string, {
@@ -30,6 +54,7 @@ const bundledAddons = computed(() => {
 		count: number
 		unchecked: Position[]
 		allRedeemed: boolean
+		outOfSlot: boolean
 	}>()
 
 	for (const line of props.group.lines) {
@@ -43,10 +68,13 @@ const bundledAddons = computed(() => {
 				: name
 			let entry = map.get(key)
 			if (!entry) {
-				entry = { key, label, count: 0, unchecked: [], allRedeemed: true }
+				entry = { key, label, count: 0, unchecked: [], allRedeemed: true, outOfSlot: false }
 				map.set(key, entry)
 			}
 			entry.count++
+			if (isOutOfSlot(addon) || isOutOfSlot(line.position)) {
+				entry.outOfSlot = true
+			}
 			if (addon.checkins?.length) {
 				// keep allRedeemed true only if every one is redeemed
 			} else {
@@ -57,6 +85,18 @@ const bundledAddons = computed(() => {
 	}
 	return [...map.values()]
 })
+
+function addonStatusClass (addon: { allRedeemed: boolean; outOfSlot: boolean }): string {
+	if (addon.allRedeemed) return 'status-redeemed'
+	if (addon.outOfSlot) return 'status-out_of_slot'
+	return 'status-p'
+}
+
+function addonStatusLabel (addon: { allRedeemed: boolean; outOfSlot: boolean }): string {
+	if (addon.allRedeemed) return STRINGS['status.redeemed']
+	if (addon.outOfSlot) return STRINGS['status.out_of_slot']
+	return STRINGS['status.p']
+}
 
 function activateGroup () {
 	if (props.group.unchecked.length) {
@@ -86,26 +126,24 @@ function addonSample (key: string): Position | undefined {
 }
 </script>
 <template lang="pug">
-.order-ticket-group(:class="{ 'is-redeemed': allRedeemed }")
+.order-ticket-group(:class="{ 'is-redeemed': allRedeemed, 'is-out-of-slot': !allRedeemed && groupOutOfSlot }")
 	a.order-ticket-group-main(href="#", @click.prevent="activateGroup")
 		.order-ticket-group-title
 			span.order-ticket-group-qty {{ group.count }}x
 			|  {{ title }}
 		.order-ticket-group-meta
-			.status(:class="allRedeemed ? 'status-redeemed' : 'status-p'")
-				| {{ allRedeemed ? STRINGS['status.redeemed'] : STRINGS['status.p'] }}
+			.status(:class="groupStatusClass") {{ groupStatusLabel }}
 	.order-ticket-addons(v-if="bundledAddons.length")
 		.order-ticket-addons-label {{ STRINGS['order.addons'] }}
 		a.order-ticket-addon(
 			v-for="addon in bundledAddons",
 			:key="addon.key",
 			href="#",
-			:class="{ redeemed: addon.allRedeemed }",
+			:class="{ redeemed: addon.allRedeemed, 'out-of-slot': !addon.allRedeemed && addon.outOfSlot }",
 			@click.prevent="activateAddon(addon.unchecked, addonSample(addon.key))"
 		)
 			span.addon-name
 				span.addon-qty {{ addon.count }}x
 				|  {{ addon.label }}
-			span.status(:class="addon.allRedeemed ? 'status-redeemed' : 'status-p'")
-				| {{ addon.allRedeemed ? STRINGS['status.redeemed'] : STRINGS['status.p'] }}
+			span.status(:class="addonStatusClass(addon)") {{ addonStatusLabel(addon) }}
 </template>
