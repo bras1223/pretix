@@ -71,6 +71,7 @@ export interface PositionItem {
 	internal_name?: string
 	admission?: boolean
 	category?: number | null
+	checkin_text?: string | null
 }
 
 export interface Position {
@@ -79,7 +80,7 @@ export interface Position {
 	positionid: number
 	canceled?: boolean
 	item: PositionItem
-	variation: { id?: number; value: I18nString } | null
+	variation: { id?: number; value: I18nString; checkin_text?: string | null } | null
 	price: string
 	attendee_name: string
 	attendee_name_parts: Record<string, string>
@@ -115,6 +116,8 @@ export interface Position {
 	order__valid_if_pending?: boolean
 	order__require_approval?: boolean
 	order__locale?: string
+	order__checkin_text?: string | null
+	checkin_texts?: string[]
 	require_attention?: boolean
 	addons?: Addon[]
 }

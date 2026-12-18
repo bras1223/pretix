@@ -200,6 +200,103 @@ a.searchresult, .check-result {
 }
 
 .order-tickets {
+  .order-alerts {
+    display: block;
+  }
+
+  .order-subevent-alert {
+    margin: 0;
+    padding: 18px 16px;
+    border: 0;
+    border-bottom: 4px solid $in-brand-warning;
+    border-radius: 0;
+    text-align: center;
+
+    strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    &.order-subevent-alert-future {
+      background: lighten($in-brand-warning, 32%);
+      border-bottom-color: $in-brand-warning;
+      color: darken($in-brand-warning, 28%);
+    }
+
+    &.order-subevent-alert-past,
+    &.order-subevent-alert-mixed {
+      background: lighten($in-brand-danger, 36%);
+      border-bottom-color: $in-brand-danger;
+      color: darken($in-brand-danger, 18%);
+    }
+  }
+
+  .order-already-used-box {
+    margin: 0;
+    padding: 24px 18px;
+    border: 0;
+    border-bottom: 4px solid darken($in-brand-danger, 8%);
+    background: $in-brand-danger;
+    color: #fff;
+    text-align: center;
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.2;
+
+    .fa {
+      margin-right: 8px;
+    }
+
+    .order-already-used-count {
+      display: block;
+      margin-top: 6px;
+      font-size: 20px;
+      font-weight: 700;
+      opacity: 0.95;
+    }
+  }
+
+  .order-checkin-text-box {
+    margin: 0;
+    padding: 22px 18px;
+    border: 0;
+    border-bottom: 4px solid $in-brand-warning;
+    border-radius: 0;
+    background: lighten($in-brand-warning, 36%);
+    color: darken($in-brand-warning, 32%);
+    text-align: center;
+
+    .order-checkin-text-attention {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .order-checkin-text {
+      margin: 0 0 10px;
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #3b1c32;
+      white-space: pre-wrap;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+    }
+  }
+
   .order-actions {
     padding-bottom: 10px;
 
@@ -227,35 +324,6 @@ a.searchresult, .check-result {
     }
     &.check-result-purple {
       background: $brand-primary;
-    }
-  }
-
-  .order-subevent-alert {
-    margin-bottom: 12px;
-    text-align: left;
-
-    strong {
-      display: block;
-      margin-bottom: 6px;
-    }
-
-    ul {
-      margin: 0;
-      padding-left: 18px;
-    }
-
-    // Use $in-brand-* hex values — $brand-* are CSS vars and break lighten()/darken()
-    &.order-subevent-alert-future {
-      background: lighten($in-brand-warning, 32%);
-      border-color: $in-brand-warning;
-      color: darken($in-brand-warning, 28%);
-    }
-
-    &.order-subevent-alert-past,
-    &.order-subevent-alert-mixed {
-      background: lighten($in-brand-danger, 36%);
-      border-color: $in-brand-danger;
-      color: darken($in-brand-danger, 18%);
     }
   }
 }

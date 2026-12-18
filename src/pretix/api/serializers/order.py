@@ -697,6 +697,8 @@ class CheckinListOrderPositionSerializer(OrderPositionSerializer):
     order__valid_if_pending = serializers.SlugRelatedField(read_only=True, slug_field='valid_if_pending', source='order')
     order__require_approval = serializers.SlugRelatedField(read_only=True, slug_field='require_approval', source='order')
     order__locale = serializers.SlugRelatedField(read_only=True, slug_field='locale', source='order')
+    order__checkin_text = serializers.CharField(source='order.checkin_text', read_only=True, allow_blank=True, allow_null=True)
+    checkin_texts = serializers.SerializerMethodField()
 
     class Meta:
         model = OrderPosition
@@ -705,7 +707,15 @@ class CheckinListOrderPositionSerializer(OrderPositionSerializer):
                   'attendee_email', 'voucher', 'tax_rate', 'tax_value', 'secret', 'addon_to', 'subevent', 'checkins',
                   'print_logs', 'downloads', 'answers', 'tax_rule', 'pseudonymization_id', 'pdf_data', 'seat',
                   'require_attention', 'order__status', 'order__valid_if_pending', 'order__require_approval',
-                  'order__locale', 'valid_from', 'valid_until', 'blocked')
+                  'order__locale', 'order__checkin_text', 'checkin_texts', 'valid_from', 'valid_until', 'blocked')
+
+    def get_checkin_texts(self, op: OrderPosition):
+        # Same sources as redeem responses (order + variation + item + addon item texts)
+        texts = list(op.checkin_texts)
+        for addon in op.addons.all():
+            if addon.item.checkin_text:
+                texts.append(addon.item.checkin_text)
+        return [t for t in texts if t]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

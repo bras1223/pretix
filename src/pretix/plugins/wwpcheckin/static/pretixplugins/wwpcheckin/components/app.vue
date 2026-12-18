@@ -226,9 +226,31 @@ const orderLoading = ref(false)
 const checkAllLoading = ref(false)
 const pendingCheckSecret = ref<string | null>(null)
 
-const uncheckedOrderTickets = computed(() => {
+const visibleOrderTickets = computed(() => {
 	if (!orderTickets.value) return []
-	return orderTickets.value.filter(p => !p.checkins?.length && !isHiddenWwpProduct(p))
+	return orderTickets.value.filter(p => !isHiddenWwpProduct(p))
+})
+
+const uncheckedOrderTickets = computed(() => {
+	return visibleOrderTickets.value.filter(p => !p.checkins?.length)
+})
+
+const checkedInOrderTickets = computed(() => {
+	return visibleOrderTickets.value.filter(p => !!p.checkins?.length)
+})
+
+const orderAlreadyUsedAlert = computed(() => {
+	const checked = checkedInOrderTickets.value.length
+	const visible = visibleOrderTickets.value.length
+	if (!checked || !visible) return null
+	return {
+		all: checked >= visible,
+		count: checked,
+		total: visible,
+		title: checked >= visible
+			? STRINGS['order.already_used']
+			: STRINGS['order.already_used_partial'],
+	}
 })
 
 const groupedOrder = computed(() => {
@@ -271,6 +293,34 @@ const orderSubeventAlert = computed(() => {
 			date: formatSubeventDate(subevent),
 		})),
 	}
+})
+
+const orderCheckinTexts = computed(() => {
+	if (!orderTickets.value?.length) return [] as string[]
+	const seen = new Set<string>()
+	const texts: string[] = []
+	const add = (value?: string | null) => {
+		const text = (value || '').trim()
+		if (!text || seen.has(text)) return
+		seen.add(text)
+		texts.push(text)
+	}
+	for (const p of orderTickets.value) {
+		if (p.checkin_texts?.length) {
+			for (const t of p.checkin_texts) add(t)
+			continue
+		}
+		// Fallback for older API responses
+		add(p.order__checkin_text)
+		add(p.variation?.checkin_text)
+		add(typeof p.item === 'object' ? p.item.checkin_text : null)
+	}
+	return texts
+})
+
+const orderRequiresAttention = computed(() => {
+	if (!orderTickets.value?.length) return false
+	return orderTickets.value.some(p => !!p.require_attention)
 })
 
 async function loadOrderTickets (code: string) {
@@ -659,11 +709,8 @@ onUnmounted(() => {
 			h3.panel-title
 				| {{ STRINGS['order.headline'] }}
 				span(v-if="orderCode")  · {{ orderCode }}
-		.panel-body.order-actions(v-if="!orderLoading && orderTickets && orderTickets.length")
-			.check-result-flash(v-if="checkResult", :class="'check-result-' + checkResultColor")
-				| {{ checkResultText }}
-				span(v-if="checkResultItemvar")  — {{ checkResultItemvar }}
-			.alert.order-subevent-alert(
+		.order-alerts(v-if="!orderLoading && orderTickets && orderTickets.length")
+			.order-subevent-alert(
 				v-if="orderSubeventAlert",
 				:class="'order-subevent-alert-' + orderSubeventAlert.tone",
 				role="alert"
@@ -674,7 +721,27 @@ onUnmounted(() => {
 				ul
 					li(v-for="(item, idx) in orderSubeventAlert.items", :key="idx")
 						| {{ item.name }}
-						span.text-muted  · {{ item.date }}
+						span  · {{ item.date }}
+			.order-already-used-box(
+				v-if="orderAlreadyUsedAlert",
+				role="alert"
+			)
+				span.fa.fa-ban
+				|  {{ orderAlreadyUsedAlert.title }}
+				span.order-already-used-count(v-if="!orderAlreadyUsedAlert.all")
+					|  ({{ orderAlreadyUsedAlert.count }}/{{ orderAlreadyUsedAlert.total }})
+			.order-checkin-text-box(
+				v-if="orderCheckinTexts.length || orderRequiresAttention",
+				role="alert"
+			)
+				.order-checkin-text-attention(v-if="orderRequiresAttention")
+					span.fa.fa-warning
+					|  {{ STRINGS['check.attention'] }}
+				p.order-checkin-text(v-for="(text, idx) in orderCheckinTexts", :key="idx") {{ text }}
+		.panel-body.order-actions(v-if="!orderLoading && orderTickets && orderTickets.length")
+			.check-result-flash(v-if="checkResult", :class="'check-result-' + checkResultColor")
+				| {{ checkResultText }}
+				span(v-if="checkResultItemvar")  — {{ checkResultItemvar }}
 			button.btn.btn-success.btn-lg.btn-block(
 				v-if="uncheckedOrderTickets.length",
 				type="button",
